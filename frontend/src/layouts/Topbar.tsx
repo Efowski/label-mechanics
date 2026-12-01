@@ -1,3 +1,4 @@
+import { LabelSelector } from "../components/ui/LabelSelector";
 import { useState } from "react";
 import { Menu, Search, Bell, LogOut } from "lucide-react";
 import type { Page } from "../types/navigation";
@@ -31,6 +32,7 @@ export function Topbar({ page, open }: { page: Page; open: () => void }) {
         <strong>{page}</strong>
       </div>
       <div className="topbar-right">
+        <LabelSelector />
         <label className="search">
           <Search size={17} />
           <input

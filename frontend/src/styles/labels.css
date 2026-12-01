@@ -1,0 +1,47 @@
+.label-selector {
+  min-width: 0;
+  max-width: 180px;
+  padding: 8px;
+  border: 1px solid #e7e7e3;
+  border-radius: 8px;
+  background: white;
+  color: #34363c;
+  font-size: 12px;
+}
+.label-selector:disabled {
+  opacity: 1;
+  color: #555964;
+}
+.label-state {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.label-state h2 {
+  font-size: 18px;
+}
+.label-state p {
+  font-size: 13px;
+  color: #737680;
+}
+@media (max-width: 1350px) {
+  .topbar .search {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  .topbar {
+    height: auto;
+    min-height: 64px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .topbar-right {
+    flex-wrap: wrap;
+  }
+  .label-selector {
+    max-width: 145px;
+  }
+}

@@ -1,3 +1,4 @@
+import { useLabel } from "../hooks/useLabel";
 import { Plus } from "lucide-react";
 import type { Page } from "../types/navigation";
 import { DashboardStats } from "../features/dashboard/components/DashboardStats";
@@ -8,13 +9,14 @@ export function DashboardPage({
 }: {
   selectPage: (page: Page) => void;
 }) {
+  const { activeLabel } = useLabel();
   return (
     <>
       {" "}
       <div className="page-heading">
         <div>
           <div className="eyebrow">
-            OVERVIEW <span> / </span> NORTHBOUND RECORDS
+            OVERVIEW <span> / </span> {activeLabel?.name.toUpperCase()}
           </div>
           <h1>
             Dashboard<span className="heading-period">.</span>

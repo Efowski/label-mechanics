@@ -1,4 +1,5 @@
-import { X, ChevronDown, CircleHelp } from "lucide-react";
+import { useLabel } from "../hooks/useLabel";
+import { X, CircleHelp } from "lucide-react";
 import { nav } from "../routes/navigation";
 import type { Page } from "../types/navigation";
 import { useAuth } from "../hooks/useAuth";
@@ -12,6 +13,7 @@ interface SidebarProps {
 
 export function Sidebar({ page, menuOpen, close, selectPage }: SidebarProps) {
   const { user } = useAuth();
+  const { activeLabel, status } = useLabel();
   return (
     <aside className={"sidebar " + (menuOpen ? "open" : "")}>
       <div className="brand">
@@ -31,12 +33,16 @@ export function Sidebar({ page, menuOpen, close, selectPage }: SidebarProps) {
         </button>
       </div>
       <div className="workspace">
-        <div className="workspace-icon">N</div>
-        <div className="workspace-text">
-          <strong>Northbound Records</strong>
-          <small>Demo workspace</small>
+        <div className="workspace-icon">
+          {activeLabel?.name.slice(0, 1).toUpperCase() ?? "—"}
         </div>
-        <ChevronDown size={15} />
+        <div className="workspace-text">
+          <strong>
+            {activeLabel?.name ??
+              (status === "loading" ? "Loading…" : "No active label")}
+          </strong>
+          <small>{activeLabel?.currency ?? "Workspace"}</small>
+        </div>
       </div>
       <div className="nav-caption">WORKSPACE</div>
       <nav aria-label="Main navigation">
