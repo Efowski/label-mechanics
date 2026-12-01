@@ -13,6 +13,7 @@ db.sqlite3
 # Environment variables / secrets
 .env
 .env.*
+!.env.example
 
 # IDE
 .vscode/

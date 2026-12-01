@@ -1,0 +1,31 @@
+import { useSyncExternalStore } from "react";
+import { nav } from "./navigation";
+import type { Page } from "../types/navigation";
+import { AppLayout } from "../layouts/AppLayout";
+import { DashboardPage } from "../pages/DashboardPage";
+import { ModulePage } from "../pages/ModulePage";
+function subscribe(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
+function currentPage(): Page {
+  return (
+    nav.find((n) => `#/${n.name.toLowerCase()}` === window.location.hash)
+      ?.name ?? "Dashboard"
+  );
+}
+export function AppRoutes() {
+  const page = useSyncExternalStore(subscribe, currentPage);
+  const selectPage = (p: Page) => {
+    window.location.hash = `/${p.toLowerCase()}`;
+  };
+  return (
+    <AppLayout page={page} selectPage={selectPage}>
+      {page === "Dashboard" ? (
+        <DashboardPage selectPage={selectPage} />
+      ) : (
+        <ModulePage page={page} selectPage={selectPage} />
+      )}
+    </AppLayout>
+  );
+}
