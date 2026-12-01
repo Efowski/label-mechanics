@@ -1,8 +1,14 @@
 from django.db.models import Sum, F, DecimalField, ExpressionWrapper
 from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date
+from datetime import date
+
+from django.db.models.functions import TruncMonth
+from django.utils import timezone
 
 from decimal import Decimal
+
+
 
 
 
@@ -392,4 +398,162 @@ class FinancialSummaryView(APIView):
         })
 
 
-    
+
+class FinancialTimelineView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    MAX_MONTHS = 60
+
+    def get(self, request):
+        label_id = request.query_params.get("label")
+
+        if not label_id:
+            raise ValidationError({
+                "label": "Label parameter is required."
+            })
+
+        if (
+            not label_id.isascii()
+            or not label_id.isdecimal()
+            or len(label_id) > 19
+        ):
+            raise ValidationError({
+                "label": "Invalid label ID."
+            })
+
+        label_id = int(label_id)
+
+        if not 1 <= label_id <= 9223372036854775807:
+            raise ValidationError({
+                "label": "Invalid label ID."
+            })
+
+        if not Membership.objects.filter(
+            user=request.user,
+            label_id=label_id,
+        ).exists():
+            return Response(
+                {"detail": "You do not have access to this label."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        date_from = parse_report_date(
+            request.query_params.get("date_from"),
+            "date_from",
+        )
+
+        date_to = parse_report_date(
+            request.query_params.get("date_to"),
+            "date_to",
+        )
+
+        if date_to is None:
+            date_to = timezone.localdate()
+
+        if date_from is None:
+            month_index = (
+                date_to.year * 12 + date_to.month - 1
+            ) - 11
+
+            year, month = divmod(month_index, 12)
+
+            if year < 1:
+                raise ValidationError({
+                    "date_to": "Date is outside the supported range."
+                })
+
+            date_from = date(year, month + 1, 1)
+
+        if date_from > date_to:
+            raise ValidationError({
+                "date": "date_from cannot be later than date_to."
+            })
+
+        month_count = (
+            (date_to.year - date_from.year) * 12
+            + date_to.month
+            - date_from.month
+            + 1
+        )
+
+        if month_count > self.MAX_MONTHS:
+            raise ValidationError({
+                "date": "Maximum report range is 60 months."
+            })
+
+        months = []
+
+        start_month = (
+            date_from.year * 12 + date_from.month - 1
+        )
+
+        for offset in range(month_count):
+            year, month = divmod(start_month + offset, 12)
+            months.append(f"{year:04d}-{month + 1:02d}")
+
+        transactions = Transaction.objects.filter(
+            label_id=label_id,
+            date__gte=date_from,
+            date__lte=date_to,
+        )
+
+        totals = (
+            transactions
+            .annotate(month=TruncMonth("date"))
+            .values(
+                "month",
+                "currency",
+                "transaction_type",
+            )
+            .annotate(total=Sum("amount"))
+            .order_by(
+                "currency",
+                "month",
+                "transaction_type",
+            )
+        )
+
+        currencies = {}
+
+        for row in totals:
+            currency = row["currency"]
+            month = row["month"].strftime("%Y-%m")
+
+            if currency not in currencies:
+                currencies[currency] = {
+                    month_key: {
+                        "income": Decimal("0.00"),
+                        "expenses": Decimal("0.00"),
+                    }
+                    for month_key in months
+                }
+
+            if row["transaction_type"] == TransactionType.INCOME:
+                currencies[currency][month]["income"] = row["total"]
+
+            elif row["transaction_type"] == TransactionType.EXPENSE:
+                currencies[currency][month]["expenses"] = row["total"]
+
+        result = {}
+
+        for currency, monthly_data in currencies.items():
+            result[currency] = []
+
+            for month in months:
+                income = monthly_data[month]["income"]
+                expenses = monthly_data[month]["expenses"]
+                balance = income - expenses
+
+                result[currency].append({
+                    "month": month,
+                    "income": f"{income:.2f}",
+                    "expenses": f"{expenses:.2f}",
+                    "balance": f"{balance:.2f}",
+                })
+
+        return Response({
+            "label": label_id,
+            "date_from": date_from.isoformat(),
+            "date_to": date_to.isoformat(),
+            "currencies": result,
+        })
