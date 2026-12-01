@@ -60,15 +60,11 @@ export function AppLayout({ page, selectPage, children }: AppLayoutProps) {
             </section>
           ) : (
             <>
-              <div className="demo-notice">
-                <span className="demo-dot" /> Active label is connected ·
-                Dashboard and module data are still demonstrative.
-              </div>
               <div key={activeLabel.id}>{children}</div>
             </>
           )}
           <footer>
-            LABEL MECHANICS <span>© 2026 · Interface preview v0.4</span>
+            LABEL MECHANICS <span>© 2026 · v0.5 · Real Dashboard</span>
           </footer>
         </div>
       </main>

@@ -881,3 +881,9 @@ footer {
     font-size: 27px;
   }
 }
+
+.dashboard-empty {
+  padding: 18px 0;
+  color: #777b83;
+  font-size: 13px;
+}

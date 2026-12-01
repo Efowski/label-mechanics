@@ -1,3 +1,4 @@
+import { useLabel } from "../hooks/useLabel";
 import { ArrowRight, LayoutDashboard } from "lucide-react";
 import { nav } from "../routes/navigation";
 import type { Page } from "../types/navigation";
@@ -8,9 +9,12 @@ export function ModulePage({
   page: Page;
   selectPage: (page: Page) => void;
 }) {
+  const { activeLabel } = useLabel();
   return (
     <section className="module-view">
-      <div className="eyebrow">NORTHBOUND RECORDS / {page.toUpperCase()}</div>
+      <div className="eyebrow">
+        {activeLabel?.name.toUpperCase()} / {page.toUpperCase()}
+      </div>
       <h1>
         {page}
         <span className="heading-period">.</span>
