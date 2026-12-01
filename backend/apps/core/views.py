@@ -3,6 +3,7 @@ from django.db import transaction
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 
 
 
@@ -42,7 +43,21 @@ class ReleaseViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Release.objects.filter(label__memberships__user=self.request.user).distinct()
+        queryset = Release.objects.filter(
+            label__memberships__user=self.request.user
+        ).distinct()
+
+        label_id = self.request.query_params.get("label")
+
+        if label_id is not None:
+            if not label_id.isascii() or not label_id.isdecimal():
+                raise ValidationError({
+                    "label": "Invalid label ID."
+                })
+
+            queryset = queryset.filter(label_id=label_id)
+
+        return queryset
 
 
 class ReleaseFormatViewSet(viewsets.ModelViewSet):
@@ -76,7 +91,21 @@ class OrderViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Order.objects.filter(label__memberships__user=self.request.user).distinct()
+        queryset = Order.objects.filter(
+            label__memberships__user=self.request.user
+        ).distinct()
+
+        label_id = self.request.query_params.get("label")
+
+        if label_id is not None:
+            if not label_id.isascii() or not label_id.isdecimal():
+                raise ValidationError({
+                    "label": "Invalid label ID."
+                })
+
+            queryset = queryset.filter(label_id=label_id)
+
+        return queryset
 
 
 
