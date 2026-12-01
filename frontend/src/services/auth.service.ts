@@ -1,13 +1,18 @@
 import { api } from "./api";
+import type { User, AuthMessage } from "../types/auth";
+
 export const authService = {
-  csrf: () => api<unknown>("/auth/csrf/"),
-  me: () => api<unknown>("/auth/me/"),
+  csrf: () => api<AuthMessage>("/auth/csrf/"),
+  me: () => api<User>("/auth/me/"),
   login: async (username: string, password: string) => {
-    await api("/auth/csrf/");
-    return api<unknown>("/auth/login/", {
+    await api<AuthMessage>("/auth/csrf/");
+    return api<User>("/auth/login/", {
       method: "POST",
       body: JSON.stringify({ username, password }),
     });
   },
-  logout: () => api<unknown>("/auth/logout/", { method: "POST" }),
+  logout: async () => {
+    await api<AuthMessage>("/auth/csrf/");
+    return api<AuthMessage>("/auth/logout/", { method: "POST" });
+  },
 };

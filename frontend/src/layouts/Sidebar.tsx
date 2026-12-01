@@ -1,17 +1,17 @@
-import { X, ChevronDown, CircleHelp, MoreHorizontal } from "lucide-react";
+import { X, ChevronDown, CircleHelp } from "lucide-react";
 import { nav } from "../routes/navigation";
 import type { Page } from "../types/navigation";
-export function Sidebar({
-  page,
-  menuOpen,
-  close,
-  selectPage,
-}: {
+import { useAuth } from "../hooks/useAuth";
+
+interface SidebarProps {
   page: Page;
   menuOpen: boolean;
   close: () => void;
   selectPage: (page: Page) => void;
-}) {
+}
+
+export function Sidebar({ page, menuOpen, close, selectPage }: SidebarProps) {
+  const { user } = useAuth();
   return (
     <aside className={"sidebar " + (menuOpen ? "open" : "")}>
       <div className="brand">
@@ -61,12 +61,13 @@ export function Sidebar({
           </div>
         </div>
         <div className="profile">
-          <div className="avatar">LM</div>
-          <div>
-            <strong>Demo User</strong>
-            <small>Workspace owner</small>
+          <div className="avatar">
+            {user?.username.slice(0, 2).toUpperCase()}
           </div>
-          <MoreHorizontal size={18} />
+          <div>
+            <strong>{user?.username}</strong>
+            <small>Signed in</small>
+          </div>
         </div>
       </div>
     </aside>

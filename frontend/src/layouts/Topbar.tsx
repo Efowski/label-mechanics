@@ -1,6 +1,25 @@
-import { Menu, Search, Bell } from "lucide-react";
+import { useState } from "react";
+import { Menu, Search, Bell, LogOut } from "lucide-react";
 import type { Page } from "../types/navigation";
+import { useAuth } from "../hooks/useAuth";
+
 export function Topbar({ page, open }: { page: Page; open: () => void }) {
+  const { user, logout } = useAuth();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function signOut() {
+    if (pending) return;
+    setPending(true);
+    setError("");
+    try {
+      await logout();
+    } catch {
+      setError("Sign out failed. Try again.");
+      setPending(false);
+    }
+  }
+
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -30,7 +49,28 @@ export function Topbar({ page, open }: { page: Page; open: () => void }) {
         >
           <Bell size={19} />
         </button>
-        <div className="top-avatar">LM</div>
+        <div className="top-avatar" aria-hidden="true">
+          {user?.username.slice(0, 2).toUpperCase()}
+        </div>
+        <span className="auth-username" title={user?.username}>
+          {user?.username}
+        </span>
+        <div className="auth-logout-wrap">
+          <button
+            className="auth-logout"
+            onClick={signOut}
+            disabled={pending}
+            aria-label="Log out"
+          >
+            <LogOut size={16} />
+            <span>{pending ? "Signing out…" : "Logout"}</span>
+          </button>
+          {error && (
+            <p className="auth-logout-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
       </div>
     </header>
   );
