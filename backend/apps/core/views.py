@@ -59,22 +59,118 @@ class ReleaseViewSet(viewsets.ModelViewSet):
 
         return queryset
 
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        if instance.transactions.exists():
+            raise ValidationError({
+                "detail": (
+                    "Cannot delete a release with "
+                    "financial transactions."
+                )
+            })
+
+        if instance.campaigns.exists():
+            raise ValidationError({
+                "detail": (
+                    "Cannot delete a release with "
+                    "associated campaigns."
+                )
+            })
+
+        if OrderItem.objects.filter(
+            release_format__release=instance
+        ).exists():
+            raise ValidationError({
+                "detail": (
+                    "Cannot delete a release with "
+                    "associated order items."
+                )
+            })
+
+        instance.delete()
+
 
 class ReleaseFormatViewSet(viewsets.ModelViewSet):
     serializer_class = ReleaseFormatSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return ReleaseFormat.objects.filter(release__label__memberships__user=self.request.user).distinct()
+        queryset = ReleaseFormat.objects.filter(
+            release__label__memberships__user=self.request.user
+        ).distinct()
 
+        release_id = self.request.query_params.get("release")
+
+        if release_id is not None:
+            if (
+                not release_id.isascii()
+                or not release_id.isdecimal()
+                or len(release_id) > 19
+            ):
+                raise ValidationError({
+                    "release": "Invalid release ID."
+                })
+
+            release_id = int(release_id)
+
+            if not 1 <= release_id <= 9223372036854775807:
+                raise ValidationError({
+                    "release": "Invalid release ID."
+                })
+
+            queryset = queryset.filter(
+                release_id=release_id
+            )
+
+        return queryset.order_by("id")
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        if instance.order_items.exists():
+            raise ValidationError({
+                "detail": (
+                    "Cannot delete a release format "
+                    "with associated order items."
+                )
+            })
+
+        instance.delete()
+        
 
 class TrackViewSet(viewsets.ModelViewSet):
     serializer_class = TrackSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Track.objects.filter(release__label__memberships__user=self.request.user).distinct()
+        queryset = Track.objects.filter(
+            release__label__memberships__user=self.request.user
+        ).distinct()
 
+        release_id = self.request.query_params.get("release")
+
+        if release_id is not None:
+            if (
+                not release_id.isascii()
+                or not release_id.isdecimal()
+                or len(release_id) > 19
+            ):
+                raise ValidationError({
+                    "release": "Invalid release ID."
+                })
+
+            release_id = int(release_id)
+
+            if not 1 <= release_id <= 9223372036854775807:
+                raise ValidationError({
+                    "release": "Invalid release ID."
+                })
+
+            queryset = queryset.filter(
+                release_id=release_id
+            )
+
+        return queryset.order_by("position", "id")
+    
 
 class ContactViewSet(viewsets.ModelViewSet):
     serializer_class = ContactSerializer

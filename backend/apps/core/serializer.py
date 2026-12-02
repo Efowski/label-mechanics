@@ -4,8 +4,10 @@ from django.db import transaction
 
 from collections import defaultdict
 from decimal import Decimal
+from datetime import timedelta
 
 from django.db.models import F
+
 
 
 class LabelSerializer(serializers.ModelSerializer):
@@ -57,8 +59,18 @@ class ReleaseSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
     def validate_label(self, value):
-        if not Membership.objects.filter(user=self.context['request'].user, label=value,).exists():
-            raise serializers.ValidationError('You do not have access to this label.')
+        if not Membership.objects.filter(
+            user=self.context["request"].user,
+            label=value,
+        ).exists():
+            raise serializers.ValidationError(
+                "You do not have access to this label."
+            )
+
+        if self.instance and value.pk != self.instance.label_id:
+            raise serializers.ValidationError(
+                "An existing release cannot be moved to another label."
+            )
 
         return value
 
@@ -101,16 +113,72 @@ class ReleaseSerializer(serializers.ModelSerializer):
 
         return breakdown 
 
+
 class ReleaseFormatSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ReleaseFormat
-        fields = '__all__'
+        fields = "__all__"
 
     def validate_release(self, value):
-        if not Membership.objects.filter(user=self.context['request'].user, label=value.label,).exists():
-            raise serializers.ValidationError('You do not have access to this release')
+        if not Membership.objects.filter(
+            user=self.context["request"].user,
+            label=value.label,
+        ).exists():
+            raise serializers.ValidationError(
+                "You do not have access to this release."
+            )
 
+        if self.instance and value.pk != self.instance.release_id:
+            raise serializers.ValidationError(
+                "An existing format cannot be moved to another release."
+            )
+
+        return value
+
+    def validate_quantity_produced(self, value):
+        if value < 0:
+            raise serializers.ValidationError(
+                "Quantity produced cannot be negative."
+            )
+
+        return value
+
+    def validate_stock_quantity(self, value):
+        if value < 0:
+            raise serializers.ValidationError(
+                "Stock quantity cannot be negative."
+            )
+
+        return value
+
+    def validate_price(self, value):
+        if value < 0:
+            raise serializers.ValidationError(
+                "Price cannot be negative."
+            )
+
+        return value
+
+    def validate_cost(self, value):
+        if value < 0:
+            raise serializers.ValidationError(
+                "Cost cannot be negative."
+            )
+
+        return value
+
+    def validate_cost_currency(self, value):
+        value = value.strip().upper()
+
+        if (
+            len(value) != 3
+            or not value.isascii()
+            or not value.isalpha()
+        ):
+            raise serializers.ValidationError(
+                "Currency must be a 3-letter ISO code."
+            )
 
         return value
 
@@ -119,12 +187,37 @@ class TrackSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Track
-        fields = '__all__'
-
+        fields = "__all__"
 
     def validate_release(self, value):
-        if not Membership.objects.filter(user=self.context['request'].user, label=value.label).exists():
-            raise serializers.ValidationError('You do not have access to this release.')
+        if not Membership.objects.filter(
+            user=self.context["request"].user,
+            label=value.label,
+        ).exists():
+            raise serializers.ValidationError(
+                "You do not have access to this release."
+            )
+
+        if self.instance and value.pk != self.instance.release_id:
+            raise serializers.ValidationError(
+                "An existing track cannot be moved to another release."
+            )
+
+        return value
+
+    def validate_position(self, value):
+        if value < 1:
+            raise serializers.ValidationError(
+                "Track position must be at least 1."
+            )
+
+        return value
+
+    def validate_duration(self, value):
+        if value is not None and value < timedelta(0):
+            raise serializers.ValidationError(
+                "Track duration cannot be negative."
+            )
 
         return value
 
