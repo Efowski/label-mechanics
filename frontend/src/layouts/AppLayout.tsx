@@ -64,7 +64,7 @@ export function AppLayout({ page, selectPage, children }: AppLayoutProps) {
             </>
           )}
           <footer>
-            LABEL MECHANICS <span>© 2026 · v0.5 · Real Dashboard</span>
+            LABEL MECHANICS <span>© 2026 · v0.6 · Releases</span>
           </footer>
         </div>
       </main>

@@ -3,6 +3,7 @@ import { nav } from "./navigation";
 import type { Page } from "../types/navigation";
 import { AppLayout } from "../layouts/AppLayout";
 import { DashboardPage } from "../pages/DashboardPage";
+import { ReleasesPage } from "../features/releases/ReleasesPage";
 import { ModulePage } from "../pages/ModulePage";
 function subscribe(callback: () => void) {
   window.addEventListener("hashchange", callback);
@@ -23,6 +24,8 @@ export function AppRoutes() {
     <AppLayout page={page} selectPage={selectPage}>
       {page === "Dashboard" ? (
         <DashboardPage selectPage={selectPage} />
+      ) : page === "Releases" ? (
+        <ReleasesPage />
       ) : (
         <ModulePage page={page} selectPage={selectPage} />
       )}
