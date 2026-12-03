@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.core.models import Membership
-from .models import Transaction
+from .models import Transaction, SalesChannel
 
 
 class TransactionSerializer(serializers.ModelSerializer):
@@ -84,5 +84,68 @@ class TransactionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"order": "This order does not belong to this label."}
             )
+
+        return attrs
+
+
+class SalesChannelSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = SalesChannel
+        fields = ["id", "label", "name"]
+        read_only_fields = ["id"]
+
+    def validate_label(self, value):
+        if not Membership.objects.filter(
+            user=self.context["request"].user,
+            label=value,
+        ).exists():
+            raise serializers.ValidationError(
+                "You do not have access to this label."
+            )
+
+        if self.instance and self.instance.label_id != value.pk:
+            raise serializers.ValidationError(
+                "The sales channel's label cannot be changed."
+            )
+
+        return value
+
+    def validate(self, attrs):
+        instance = self.instance
+
+        label = attrs.get(
+            "label",
+            instance.label if instance else None,
+        )
+
+        name = attrs.get(
+            "name",
+            instance.name if instance else None,
+        )
+
+        queryset = SalesChannel.objects.filter(
+            label=label,
+            name=name,
+        )
+
+        if instance:
+            queryset = queryset.exclude(pk=instance.pk)
+
+            if name != instance.name and instance.orders.exists():
+                raise serializers.ValidationError({
+                    "name": (
+                        "Cannot change a sales channel "
+                        "with associated orders."
+                    )
+                })
+
+        if queryset.exists():
+            raise serializers.ValidationError({
+                "name": (
+                    "This sales channel already exists "
+                    "for this label."
+                )
+            })
 
         return attrs

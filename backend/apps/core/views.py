@@ -14,6 +14,30 @@ from .models import Label, Membership, UserRole, Release, ReleaseFormat, Track, 
 from .permissions import IsLabelOwnerOrReadOnly
 
 
+def parse_filter_id(request, field):
+    value = request.query_params.get(field)
+
+    if value is None:
+        return None
+
+    if (
+        not value.isascii()
+        or not value.isdecimal()
+        or len(value) > 19
+    ):
+        raise ValidationError({
+            field: f"Invalid {field} ID."
+        })
+
+    value = int(value)
+
+    if not 1 <= value <= 9223372036854775807:
+        raise ValidationError({
+            field: f"Invalid {field} ID."
+        })
+
+    return value
+
 
 
 class LabelViewSet(viewsets.ModelViewSet):
@@ -99,27 +123,22 @@ class ReleaseFormatViewSet(viewsets.ModelViewSet):
             release__label__memberships__user=self.request.user
         ).distinct()
 
-        release_id = self.request.query_params.get("release")
+        release_id = parse_filter_id(
+            self.request, "release"
+        )
+
+        label_id = parse_filter_id(
+            self.request, "label"
+        )
 
         if release_id is not None:
-            if (
-                not release_id.isascii()
-                or not release_id.isdecimal()
-                or len(release_id) > 19
-            ):
-                raise ValidationError({
-                    "release": "Invalid release ID."
-                })
-
-            release_id = int(release_id)
-
-            if not 1 <= release_id <= 9223372036854775807:
-                raise ValidationError({
-                    "release": "Invalid release ID."
-                })
-
             queryset = queryset.filter(
                 release_id=release_id
+            )
+
+        if label_id is not None:
+            queryset = queryset.filter(
+                release__label_id=label_id
             )
 
         return queryset.order_by("id")
@@ -135,7 +154,7 @@ class ReleaseFormatViewSet(viewsets.ModelViewSet):
             })
 
         instance.delete()
-        
+
 
 class TrackViewSet(viewsets.ModelViewSet):
     serializer_class = TrackSerializer
@@ -177,9 +196,20 @@ class ContactViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Contact.objects.filter(
+        queryset = Contact.objects.filter(
             label__memberships__user=self.request.user
         ).distinct()
+
+        label_id = parse_filter_id(
+            self.request, "label"
+        )
+
+        if label_id is not None:
+            queryset = queryset.filter(
+                label_id=label_id
+            )
+
+        return queryset.order_by("id")
 
 
 class OrderViewSet(viewsets.ModelViewSet):
@@ -204,11 +234,32 @@ class OrderViewSet(viewsets.ModelViewSet):
         return queryset
 
 
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        if instance.status not in {"draft", "pending", "cancelled"}:
+            raise ValidationError({
+                "detail": (
+                    "Cannot delete a paid, shipped "
+                    "or completed order."
+                )
+            })
+
+        if instance.transactions.exists():
+            raise ValidationError({
+                "detail": (
+                    "Cannot delete an order with "
+                    "associated financial transactions."
+                )
+            })
+
+        instance.delete()
+
 
 LOCKED_ORDER_STATUSES = {
     "paid",
     "shipped",
     "completed",
+    "cancelled",
 }
 
 class OrderItemViewSet(viewsets.ModelViewSet):
@@ -216,18 +267,30 @@ class OrderItemViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return OrderItem.objects.filter(
+        queryset = OrderItem.objects.filter(
             order__label__memberships__user=self.request.user
         ).distinct()
+
+        order_id = parse_filter_id(
+            self.request, "order"
+        )
+
+        if order_id is not None:
+            queryset = queryset.filter(
+                order_id=order_id
+            )
+
+        return queryset.order_by("id")
+    
 
     def perform_create(self, serializer):
         order = serializer.validated_data["order"]
 
         if order.status in LOCKED_ORDER_STATUSES:
-            raise serializers.ValidationError({
+            raise ValidationError({
                 "order": (
-                    "Cannot add items to a paid, shipped "
-                    "or completed order."
+                    "Cannot add items to an order "
+                    "with a locked status."
                 )
             })
 
@@ -236,41 +299,22 @@ class OrderItemViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         order = serializer.instance.order
 
-        # Nie pozwalamy edytować pozycji zamówienia,
-        # które zostało już opłacone lub zrealizowane.
         if order.status in LOCKED_ORDER_STATUSES:
-            raise serializers.ValidationError({
+            raise ValidationError({
                 "order": (
-                    "Cannot modify items of a paid, shipped "
-                    "or completed order."
-                )
-            })
-
-        # Nie pozwalamy również przenosić pozycji
-        # do zamówienia o zablokowanym statusie.
-        new_order = serializer.validated_data.get("order")
-
-        if (
-            new_order
-            and new_order.status in LOCKED_ORDER_STATUSES
-        ):
-            raise serializers.ValidationError({
-                "order": (
-                    "Cannot move items to a paid, shipped "
-                    "or completed order."
+                    "Cannot modify items of an order "
+                    "with a locked status."
                 )
             })
 
         serializer.save()
 
     def perform_destroy(self, instance):
-        # Nie pozwalamy usuwać pozycji zamówienia,
-        # które zostało już opłacone lub zrealizowane.
         if instance.order.status in LOCKED_ORDER_STATUSES:
-            raise serializers.ValidationError({
+            raise ValidationError({
                 "order": (
-                    "Cannot delete items from a paid, shipped "
-                    "or completed order."
+                    "Cannot delete items from an order "
+                    "with a locked status."
                 )
             })
 

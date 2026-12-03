@@ -1,15 +1,13 @@
+from decimal import Decimal
 from django.db.models import Sum, F, DecimalField, ExpressionWrapper
 from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date
 from datetime import date
 
 from django.db.models.functions import TruncMonth
+from django.db import transaction
+from django.db.models.deletion import ProtectedError
 from django.utils import timezone
-
-from decimal import Decimal
-
-
-
 
 
 from rest_framework import viewsets
@@ -19,8 +17,8 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import ValidationError
 
-from .models import Transaction, TransactionType, TransactionCategory
-from .serializer import TransactionSerializer
+from .models import Transaction, TransactionType, TransactionCategory, SalesChannel
+from .serializer import TransactionSerializer, SalesChannelSerializer
 from apps.core.models import Membership, Release, OrderItem, OrderStatus
 
 
@@ -557,3 +555,58 @@ class FinancialTimelineView(APIView):
             "date_to": date_to.isoformat(),
             "currencies": result,
         })
+
+
+class SalesChannelViewSet(viewsets.ModelViewSet):
+    serializer_class = SalesChannelSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = SalesChannel.objects.filter(
+            label__memberships__user=self.request.user
+        ).distinct()
+
+        label_id = self.request.query_params.get("label")
+
+        if label_id is not None:
+            if (
+                not label_id.isascii()
+                or not label_id.isdecimal()
+                or len(label_id) > 19
+            ):
+                raise ValidationError({
+                    "label": "Invalid label ID."
+                })
+
+            label_id = int(label_id)
+
+            if not 1 <= label_id <= 9223372036854775807:
+                raise ValidationError({
+                    "label": "Invalid label ID."
+                })
+
+            queryset = queryset.filter(
+                label_id=label_id
+            )
+
+        return queryset.order_by("id")
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        if instance.orders.exists():
+            raise ValidationError({
+                "detail": (
+                    "Cannot delete a sales channel "
+                    "with associated orders."
+                )
+            })
+
+        try:
+            instance.delete()
+        except ProtectedError:
+            raise ValidationError({
+                "detail": (
+                    "Cannot delete a sales channel "
+                    "with associated orders."
+                )
+            })

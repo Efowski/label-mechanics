@@ -246,38 +246,59 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
     def validate_label(self, value):
-            if not Membership.objects.filter(
-                user=self.context["request"].user,
-                label=value,
-            ).exists():
-                raise serializers.ValidationError(
-                    "You do not have access to this label."
-                )
-    
-            return value
+        if not Membership.objects.filter(
+            user=self.context["request"].user,
+            label=value,
+        ).exists():
+            raise serializers.ValidationError(
+                "You do not have access to this label."
+            )
 
+        if self.instance and self.instance.label_id != value.pk:
+            raise serializers.ValidationError(
+                "The order's label cannot be changed."
+            )
+
+        return value
+
+    
     def validate(self, attrs):
         instance = self.instance
 
         label = attrs.get(
             "label",
-            instance.label if instance else None
+            instance.label if instance else None,
         )
+
         contact = attrs.get(
             "contact",
-            instance.contact if instance else None
+            instance.contact if instance else None,
         )
 
-        # Kontakt musi należeć do tego samego wydawnictwa.
-        if contact and contact.label != label:
+        sales_channel = attrs.get(
+            "sales_channel",
+            instance.sales_channel if instance else None,
+        )
+
+        if contact and contact.label_id != label.pk:
             raise serializers.ValidationError({
-                "contact": "This contact does not belong to this label."
+                "contact": (
+                    "This contact does not belong to this label."
+                )
             })
 
-        # Po opłaceniu zamówienia blokujemy zmianę
-        # danych finansowych i identyfikacyjnych.
-        if instance and instance.status in {OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED,}:
+        if sales_channel and sales_channel.label_id != label.pk:
+            raise serializers.ValidationError({
+                "sales_channel": (
+                    "This sales channel does not belong to this label."
+                )
+            })
 
+        if instance and instance.status in {
+            OrderStatus.PAID,
+            OrderStatus.SHIPPED,
+            OrderStatus.COMPLETED,
+        }:
             protected_fields = [
                 "label",
                 "contact",
@@ -301,7 +322,6 @@ class OrderSerializer(serializers.ModelSerializer):
                         })
 
         return attrs
-
     
     def update(self, instance, validated_data):
         from apps.economics.models import Transaction
@@ -326,12 +346,26 @@ class OrderSerializer(serializers.ModelSerializer):
 
             # Zachowujemy dotychczasowe zabezpieczenie przed
             # ponownym odjęciem towaru i zaksięgowaniem sprzedaży.
-            transaction_exists = Transaction.objects.filter(
-                order=order
+            if order.status != OrderStatus.PENDING:
+                raise serializers.ValidationError({
+                    "status": (
+                        "Only pending orders can be paid."
+                    )
+                })
+
+            sale_exists = Transaction.objects.filter(
+                order=order,
+                transaction_type="income",
+                category="sales",
             ).exists()
 
-            if transaction_exists:
-                return super().update(order, validated_data)
+            if sale_exists:
+                raise serializers.ValidationError({
+                    "status": (
+                        "A sales transaction already exists "
+                        "for this unpaid order."
+                    )
+                })
 
             items = list(order.items.all())
 
@@ -460,14 +494,31 @@ class OrderSerializer(serializers.ModelSerializer):
 
         return value
 
+
+    def validate_currency(self, value):
+        value = value.strip().upper()
+
+        if (
+            len(value) != 3
+            or not value.isascii()
+            or not value.isalpha()
+        ):
+            raise serializers.ValidationError(
+                "Currency must be a 3-letter ISO code."
+            )
+
+        return value
+
+
+
 class OrderItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = OrderItem
-        fields = '__all__'
+        fields = "__all__"
         extra_kwargs = {
-        "unit_price": {"required": False},
-    }
+            "unit_price": {"required": False},
+        }
 
     def validate_order(self, value):
         if not Membership.objects.filter(
@@ -476,6 +527,27 @@ class OrderItemSerializer(serializers.ModelSerializer):
         ).exists():
             raise serializers.ValidationError(
                 "You do not have access to this order."
+            )
+
+        if self.instance and self.instance.order_id != value.pk:
+            raise serializers.ValidationError(
+                "An order item cannot be moved to another order."
+            )
+
+        return value
+
+    def validate_quantity(self, value):
+        if value < 1:
+            raise serializers.ValidationError(
+                "Quantity must be greater than zero."
+            )
+
+        return value
+
+    def validate_unit_price(self, value):
+        if value < 0:
+            raise serializers.ValidationError(
+                "Unit price cannot be negative."
             )
 
         return value
@@ -502,11 +574,20 @@ class OrderItemSerializer(serializers.ModelSerializer):
                     )
                 })
 
+        if instance is None:
+            if release_format is None and "unit_price" not in attrs:
+                raise serializers.ValidationError({
+                    "unit_price": (
+                        "Unit price is required when no "
+                        "release format is assigned."
+                    )
+                })
+
         return attrs
 
-    
     def create(self, validated_data):
-        if 'unit_price' not in validated_data:
-            release_format = validated_data['release_format']
-            validated_data['unit_price'] = release_format.price
+        if "unit_price" not in validated_data:
+            release_format = validated_data["release_format"]
+            validated_data["unit_price"] = release_format.price
+
         return super().create(validated_data)

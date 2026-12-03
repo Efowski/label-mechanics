@@ -7,6 +7,7 @@ from .views import (
     ReleaseEconomicsSummaryView,
     FinancialSummaryView,
     FinancialTimelineView,
+    SalesChannelViewSet,
 )
 
 
@@ -18,6 +19,12 @@ router.register(
     basename="transaction",
 )
 
+
+router.register(
+    r"sales-channels",
+    SalesChannelViewSet,
+    basename="sales-channel",
+)
 
 urlpatterns = [
     path("", include(router.urls)),
