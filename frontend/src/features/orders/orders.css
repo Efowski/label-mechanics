@@ -1,0 +1,27 @@
+.lm-orders .lm-status {
+  text-transform: capitalize;
+}
+.lm-orders .lm-order-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.lm-orders .lm-order-meta small {
+  display: block;
+  color: #666;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.lm-orders .lm-order-note {
+  color: #666;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.lm-orders .lm-status {
+  display: inline-block;
+  background: #f1f1ee;
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-size: 12px;
+}
