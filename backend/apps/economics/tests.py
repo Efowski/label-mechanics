@@ -489,7 +489,7 @@ class TransactionPartialUpdateTest(APITestCase):
             status.HTTP_400_BAD_REQUEST,
         )
 
-        self.assertIn("release", response.data)
+        self.assertIn("label", response.data)
 
         self.transaction.refresh_from_db()
 

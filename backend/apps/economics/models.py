@@ -38,6 +38,15 @@ class Transaction(models.Model):
         return f"{self.get_transaction_type_display()} - {self.amount} {self.currency}"
 
 
+    @property
+    def is_order_sale(self):
+        return (
+            self.order_id is not None
+            and self.transaction_type == TransactionType.INCOME
+            and self.category == TransactionCategory.SALES
+        )
+
+
 class SalesChannelType(models.TextChoices):
     SHOPIFY = 'shopify', 'Shopify'
     BANDCAMP = 'bandcamp', 'Bandcamp'

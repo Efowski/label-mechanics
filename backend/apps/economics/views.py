@@ -39,6 +39,31 @@ def parse_report_date(value, field_name):
     return parsed
 
 
+def parse_filter_id(request, field):
+    value = request.query_params.get(field)
+
+    if value is None:
+        return None
+
+    if (
+        not value.isascii()
+        or not value.isdecimal()
+        or len(value) > 19
+    ):
+        raise ValidationError({
+            field: f"Invalid {field} ID."
+        })
+
+    value = int(value)
+
+    if not 1 <= value <= 9223372036854775807:
+        raise ValidationError({
+            field: f"Invalid {field} ID."
+        })
+
+    return value
+
+
 class TransactionViewSet(viewsets.ModelViewSet):
     serializer_class = TransactionSerializer
     permission_classes = [IsAuthenticated]
@@ -48,47 +73,99 @@ class TransactionViewSet(viewsets.ModelViewSet):
             label__memberships__user=self.request.user
         ).distinct()
 
-        label = self.request.query_params.get("label")
-        release = self.request.query_params.get("release")
-        transaction_type = self.request.query_params.get("transaction_type")
-        category = self.request.query_params.get("category")
-        date_from = self.request.query_params.get("date_from")
-        date_to = self.request.query_params.get("date_to")
+        label = parse_filter_id(self.request, "label")
+        release = parse_filter_id(self.request, "release")
+        campaign = parse_filter_id(self.request, "campaign")
+        order = parse_filter_id(self.request, "order")
 
-        # validation date
-        date_from = parse_report_date(date_from, "date_from")
-        date_to = parse_report_date(date_to, "date_to")
+        transaction_type = self.request.query_params.get(
+            "transaction_type"
+        )
+
+        category = self.request.query_params.get("category")
+        currency = self.request.query_params.get("currency")
+
+        date_from = parse_report_date(
+            self.request.query_params.get("date_from"),
+            "date_from",
+        )
+
+        date_to = parse_report_date(
+            self.request.query_params.get("date_to"),
+            "date_to",
+        )
 
         if date_from and date_to and date_from > date_to:
             raise ValidationError({
                 "date": "date_from cannot be later than date_to."
             })
 
-
-        if label:
+        if label is not None:
             queryset = queryset.filter(label_id=label)
 
-        if release:
+        if release is not None:
             queryset = queryset.filter(release_id=release)
 
+        if campaign is not None:
+            queryset = queryset.filter(campaign_id=campaign)
+
+        if order is not None:
+            queryset = queryset.filter(order_id=order)
 
         if date_from:
             queryset = queryset.filter(date__gte=date_from)
 
-
         if date_to:
             queryset = queryset.filter(date__lte=date_to)
 
+        if transaction_type is not None:
+            if transaction_type not in TransactionType.values:
+                raise ValidationError({
+                    "transaction_type": "Invalid transaction type."
+                })
 
-        if transaction_type:
             queryset = queryset.filter(
                 transaction_type=transaction_type
             )
 
-        if category:
+        if category is not None:
+            if category not in TransactionCategory.values:
+                raise ValidationError({
+                    "category": "Invalid transaction category."
+                })
+
             queryset = queryset.filter(category=category)
 
-        return queryset
+        if currency is not None:
+            currency = currency.strip().upper()
+
+            if (
+                len(currency) != 3
+                or not currency.isascii()
+                or not currency.isalpha()
+            ):
+                raise ValidationError({
+                    "currency": "Currency must be a 3-letter ISO code."
+                })
+
+            queryset = queryset.filter(
+                currency__iexact=currency
+            )
+
+        return queryset.order_by("-date", "-id")
+
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        if instance.is_order_sale:
+            raise ValidationError({
+                "detail": (
+                    "Automatically recorded order sales "
+                    "cannot be deleted."
+                )
+            })
+
+        instance.delete()
 
 
 class EconomicsSumamryView(APIView):
@@ -246,14 +323,17 @@ class ReleaseEconomicsSummaryView(APIView):
         }
 
         other_income_queryset = (
-        transactions
-        .filter(
-            transaction_type=TransactionType.INCOME,
-            order__isnull=True,
+            transactions
+            .filter(
+                transaction_type=TransactionType.INCOME,
+            )
+            .exclude(
+                order__isnull=False,
+                category=TransactionCategory.SALES,
+            )
+            .values("currency")
+            .annotate(total=Sum("amount"))
         )
-        .values("currency")
-        .annotate(total=Sum("amount"))
-    )
 
         other_income = {
             row["currency"]: f'{row["total"]:.2f}'
@@ -320,9 +400,9 @@ class FinancialSummaryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        label_id = request.query_params.get("label")
+        label_id = parse_filter_id(request, "label")
 
-        if not label_id:
+        if label_id is None:
             raise ValidationError({
                 "label": "Label parameter is required."
             })
