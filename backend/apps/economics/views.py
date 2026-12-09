@@ -168,31 +168,6 @@ class TransactionViewSet(viewsets.ModelViewSet):
         instance.delete()
 
 
-class EconomicsSumamryView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request):
-        label_id = request.query_params.get('label')
-        if not label_id:
-            return Response({"detail": "Label parameter is required."}, status=status.HTTP_400_BAD_REQUEST,)
-
-
-        if not Membership.objects.filter(user=request.user, label_id=label_id).exists():
-            return Response({"detail": "You do not have access to this label."}, status=status.HTTP_403_FORBIDDEN)
-
-        transaction = Transaction.objects.filter(label_id=label_id)
-        income = transaction.filter(transaction_type='income').aggregate(total=Sum('amount'))['total']
-        expense = transaction.filter(transaction_type='expense').aggregate(total=Sum('amount'))['total']
-
-        income = income or 0
-        expense = expense or 0
-        balance = income - expense
-
-        return Response({
-            'income': income, 
-            'expense': expense, 
-            'balance': balance,
-        })
 
 class ReleaseEconomicsSummaryView(APIView):
     permission_classes = [IsAuthenticated]
@@ -690,3 +665,11 @@ class SalesChannelViewSet(viewsets.ModelViewSet):
                     "with associated orders."
                 )
             })
+
+
+class EconomicsSumamryView(FinancialSummaryView):
+    """
+    Legacy endpoint using the currency-aware financial summary.
+    """
+
+    pass
