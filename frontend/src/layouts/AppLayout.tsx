@@ -64,7 +64,7 @@ export function AppLayout({ page, selectPage, children }: AppLayoutProps) {
             </>
           )}
           <footer>
-            LABEL MECHANICS <span>© 2026 · v0.7 · Orders</span>
+            LABEL MECHANICS <span>© 2026 · v0.8 · Economics</span>
           </footer>
         </div>
       </main>

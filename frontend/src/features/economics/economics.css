@@ -1,0 +1,55 @@
+.lm-economics .panel {
+  padding: 22px;
+}
+.lm-economics .panel p {
+  color: #666;
+  line-height: 1.5;
+}
+.lm-economics .econ-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.lm-economics .econ-metrics > div {
+  border: 1px solid #e7e7e3;
+  border-radius: 8px;
+  padding: 16px;
+}
+.lm-economics .econ-metrics small {
+  display: block;
+  text-transform: capitalize;
+  color: #666;
+  margin-bottom: 8px;
+}
+.lm-economics .econ-metrics strong {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.lm-economics .econ-income {
+  color: #28704b;
+}
+.lm-economics .econ-editor,
+.lm-economics .econ-report {
+  border: 1px solid #e7e7e3;
+  padding: 16px;
+  border-radius: 8px;
+  margin: 16px 0;
+}
+.lm-economics dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e7e7e3;
+}
+.lm-economics dd {
+  margin: 0;
+}
+.lm-economics label {
+  text-transform: capitalize;
+}
+.lm-economics .lm-error {
+  color: #a12727;
+  overflow-wrap: anywhere;
+}
