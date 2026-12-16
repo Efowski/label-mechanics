@@ -1,3 +1,5 @@
+import { CampaignsPage } from "../features/campaigns/CampaignsPage";
+import { ContactsPage } from "../features/contacts/ContactsPage";
 import { useSyncExternalStore } from "react";
 import { nav } from "./navigation";
 import type { Page } from "../types/navigation";
@@ -32,6 +34,10 @@ export function AppRoutes() {
         <OrdersPage />
       ) : page === "Economics" ? (
         <EconomicsPage />
+      ) : page === "Campaigns" ? (
+        <CampaignsPage />
+      ) : page === "Contacts" ? (
+        <ContactsPage />
       ) : (
         <ModulePage page={page} selectPage={selectPage} />
       )}
