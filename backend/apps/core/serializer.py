@@ -222,11 +222,22 @@ class TrackSerializer(serializers.ModelSerializer):
         return value
 
 
+
 class ContactSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Contact
-        fields = '__all__'
+        fields = (
+            "id",
+            "label",
+            "name",
+            "email",
+            "website",
+            "notes",
+            "contact_type",
+        )
+
+        read_only_fields = ("id",)
 
     def validate_label(self, value):
         if not Membership.objects.filter(
@@ -237,7 +248,13 @@ class ContactSerializer(serializers.ModelSerializer):
                 "You do not have access to this label."
             )
 
+        if self.instance and self.instance.label_id != value.pk:
+            raise serializers.ValidationError(
+                "The label of an existing contact cannot be changed."
+            )
+
         return value
+
 
 
 class OrderSerializer(serializers.ModelSerializer):

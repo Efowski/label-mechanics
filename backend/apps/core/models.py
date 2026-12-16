@@ -105,7 +105,7 @@ class OrderStatus(models.TextChoices):
 
 class Order(models.Model):
     label = models.ForeignKey(Label, on_delete=models.CASCADE, related_name='orders')
-    contact = models.ForeignKey(Contact, on_delete=models.CASCADE, related_name='orders', null=True, blank=True)
+    contact = models.ForeignKey(Contact, on_delete=models.PROTECT, related_name='orders', null=True, blank=True)
     order_date = models.DateField()
     external_id = models.CharField(max_length=255, blank=True, null=True)
     sales_channel = models.ForeignKey('economics.SalesChannel', on_delete=models.PROTECT, related_name='orders', blank=True, null=True)

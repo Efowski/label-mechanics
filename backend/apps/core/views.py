@@ -191,6 +191,8 @@ class TrackViewSet(viewsets.ModelViewSet):
         return queryset.order_by("position", "id")
     
 
+
+
 class ContactViewSet(viewsets.ModelViewSet):
     serializer_class = ContactSerializer
     permission_classes = [IsAuthenticated]
@@ -210,6 +212,19 @@ class ContactViewSet(viewsets.ModelViewSet):
             )
 
         return queryset.order_by("id")
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        if instance.orders.exists():
+            raise ValidationError({
+                "detail": (
+                    "Cannot delete a contact with "
+                    "associated orders."
+                )
+            })
+
+        instance.delete()
+
 
 
 class OrderViewSet(viewsets.ModelViewSet):

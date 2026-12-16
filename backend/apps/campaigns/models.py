@@ -36,6 +36,18 @@ class CampaignMetric(models.Model):
 
     value = models.DecimalField(max_digits=12, decimal_places=2,)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["campaign", "metric_type"],
+                name="unique_metric_type_per_campaign",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(value__gte=0),
+                name="campaign_metric_value_non_negative",
+            ),
+        ]
+
 
     def __str__(self):
         return f"{self.campaign.name} - {self.metric_type}: {self.value}"
@@ -53,7 +65,7 @@ class Coverage(models.Model):
     coverage_type = models.CharField(max_length=30, choices=CoverageType.choices)
     publication = models.CharField(max_length=200)
     title = models.CharField(max_length=250, blank=True)
-    url = models.URLField()
+    url = models.URLField(blank=True)
     published_at = models.DateField(null=True, blank=True)
 
     def __str__(self):
