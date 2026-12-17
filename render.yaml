@@ -11,6 +11,9 @@ services:
       - key: PYTHON_VERSION
         value: "3.14.3"
 
+      - key: NODE_VERSION
+        value: "24.14.1"
+
       - key: DJANGO_SECRET_KEY
         generateValue: true
 

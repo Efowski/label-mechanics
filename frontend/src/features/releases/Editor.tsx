@@ -51,10 +51,11 @@ export function Editor({
       }
       await catalogue.save(spec.resource, spec.id, data);
       done();
-    } catch (e) {
-      setError(errorText(e));
-      setBusy(false);
-    }
+      } catch (e) {
+        setError(errorText(e));
+      } finally {
+        setBusy(false);
+}
   }
   return (
     <section className="panel lm-editor">

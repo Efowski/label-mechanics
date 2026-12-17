@@ -191,11 +191,16 @@ export async function saveRecord(
   id: number | undefined,
   body: object,
 ) {
+   
+
   await api(id ? `${path}${id}/` : path, {
     method: id ? "PATCH" : "POST",
     body: JSON.stringify(body),
   });
+
+   
 }
+
 export async function deleteRecord(path: string, id: number) {
   await api(`${path}${id}/`, { method: "DELETE" });
 }

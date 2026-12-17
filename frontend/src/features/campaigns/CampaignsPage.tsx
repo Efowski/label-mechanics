@@ -252,7 +252,7 @@ function Campaigns({ label, name }: { label: number; name: string }) {
       </section>
       {editing && (
         <Editor
-          key={editing === "new" ? "new" : editing.id}
+          key={editing === "new" ? "editor-new" : `editor-${editing.id}`}
           title={editing === "new" ? "New campaign" : "Edit campaign"}
           fields={fields}
           initial={editing === "new" ? blank : strings(editing)}
